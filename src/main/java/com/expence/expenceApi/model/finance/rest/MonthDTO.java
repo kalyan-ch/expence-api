@@ -51,6 +51,7 @@ public class MonthDTO {
         private BigDecimal amount;
         private Integer billingDay;
         private boolean inExpenditure;
+        private LocalDate scheduledOn;
         private int sortOrder;
         private ItemStatus status;
         private LocalDate paidOn;

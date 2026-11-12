@@ -20,7 +20,12 @@ class BillDigestTest {
     private static final String APP = "http://localhost:3000";
 
     private static Row row(String account, String name, String amount, int day) {
-        return new Row(account, name, new BigDecimal(amount), LocalDate.of(2026, 11, day));
+        return new Row(account, name, new BigDecimal(amount), LocalDate.of(2026, 11, day), null);
+    }
+
+    /** Due on {@code day}, with the payment set up to go out on {@code payDay}. */
+    private static Row scheduled(String account, String name, String amount, int day, int payDay) {
+        return new Row(account, name, new BigDecimal(amount), LocalDate.of(2026, 11, day), LocalDate.of(2026, 11, payDay));
     }
 
     @Test
@@ -48,6 +53,20 @@ class BillDigestTest {
         Snapshot snapshot = new Snapshot(TODAY, List.of(row("Chase", "Rent", "1850", 3)), List.of(), Map.of());
 
         assertThat(BillDigest.build(snapshot, 3, APP).orElseThrow().fields()).extracting(Field::name).containsExactly("🟠 Due today", "Accounts");
+    }
+
+    @Test
+    void aScheduledBillIsLeftOutUntilItIsOverdueButStillCountsTowardTheAccount() {
+        Snapshot snapshot = new Snapshot(TODAY,
+                List.of(scheduled("DCU", "Amex", "412.10", 1, 4), scheduled("Chase", "Rent", "1850", 3, 3), row("Chase", "Sapphire", "230.55", 5)),
+                List.of(), Map.of());
+
+        Message message = BillDigest.build(snapshot, 3, APP).orElseThrow();
+
+        assertThat(message.fields()).extracting(Field::name).containsExactly("🔴 Overdue", "🟡 Next 3 days", "Accounts");
+        assertThat(message.fields().get(0).value()).isEqualTo("Amex · $412.10 · DCU · was due Sun 1 Nov (2 days) · scheduled for Wed 4 Nov");
+        assertThat(message.fields().get(2).value()).contains("**Chase**: $2,080.55 due by month end");
+        assertThat(BillDigest.build(new Snapshot(TODAY, List.of(scheduled("Chase", "Rent", "1850", 3, 3)), List.of(), Map.of()), 3, APP)).isEmpty();
     }
 
     @Test

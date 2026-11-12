@@ -40,9 +40,17 @@ public class MonthService {
 
     private static final Set<ItemKind> OUTGOING = Set.of(ItemKind.EXPENSE, ItemKind.CARD_PAYMENT, ItemKind.SAVINGS);
 
-    private static final Comparator<MonthItem> BY_BILLING_DAY = Comparator
-            .comparing(MonthItem::getBillingDay, Comparator.nullsLast(Comparator.naturalOrder()))
-            .thenComparing(MonthItem::getSortOrder);
+    /**
+     * Unpaid first, paid at the bottom, each by billing day. Name and id break ties so an edited row
+     * keeps its place: left to the database, ties come back in storage order, and Postgres stores an
+     * updated row as a new version at the end.
+     */
+    private static final Comparator<MonthItem> SHEET_ORDER = Comparator
+            .comparing((MonthItem i) -> i.getStatus() == ItemStatus.PAID)
+            .thenComparing(MonthItem::getBillingDay, Comparator.nullsLast(Comparator.naturalOrder()))
+            .thenComparing(MonthItem::getSortOrder)
+            .thenComparing(MonthItem::getName, String.CASE_INSENSITIVE_ORDER)
+            .thenComparing(MonthItem::getId);
 
     private final PlanMonthRepository planMonthRepository;
     private final MonthItemRepository monthItemRepository;
@@ -57,7 +65,7 @@ public class MonthService {
     }
 
     /** A month as it stands, without creating it: for readers like reminders that must not open months. */
-    @Transactional(readOnly = true)
+    @Transactional
     public Optional<MonthDTO> find(YearMonth month) {
         return planMonthRepository.findByMonth(month.atDay(1)).map(this::view);
     }
@@ -123,17 +131,20 @@ public class MonthService {
         item.setAmount(request.getAmount());
         item.setBillingDay(request.getBillingDay());
         item.setInExpenditure(item.getKind().inExpenditure(request.getInExpenditure(), item.getId() == null ? null : item.isInExpenditure()));
+        item.setScheduledOn(request.getScheduledOn());
         item.setStatus(paid ? ItemStatus.PAID : ItemStatus.PENDING);
         item.setPaidOn(!paid ? null : request.getPaidOn() != null ? request.getPaidOn() : LocalDate.now());
     }
 
+    /** Every read settles scheduled payments first, so a bill whose day has come shows as paid. */
     private MonthDTO view(PlanMonth plan) {
+        monthItemRepository.payScheduled(LocalDate.now(), ItemStatus.PENDING, ItemStatus.PAID);
         YearMonth month = YearMonth.from(plan.getMonth());
         List<MonthItem> items = monthItemRepository.findAllByPlanMonthId(plan.getId());
         List<MonthBalance> balances = monthBalanceRepository.findAllByPlanMonthId(plan.getId());
         return MonthDTO.builder()
                 .month(month)
-                .items(items.stream().sorted(BY_BILLING_DAY).map(MonthService::toDto).toList())
+                .items(items.stream().sorted(SHEET_ORDER).map(MonthService::toDto).toList())
                 .accounts(accountTotals(items, balances))
                 .total(sum(items, i -> OUTGOING.contains(i.getKind())))
                 .expenditure(sum(items, MonthItem::isInExpenditure))
@@ -233,6 +244,7 @@ public class MonthService {
                 .amount(item.getAmount())
                 .billingDay(item.getBillingDay())
                 .inExpenditure(item.isInExpenditure())
+                .scheduledOn(item.getScheduledOn())
                 .sortOrder(item.getSortOrder())
                 .status(item.getStatus())
                 .paidOn(item.getPaidOn())

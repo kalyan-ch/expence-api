@@ -28,18 +28,24 @@ public final class BillDigest {
 
     private BillDigest() {}
 
-    /** Empty when nothing is overdue, due today or due within {@code leadDays}. */
+    /**
+     * Empty when nothing is overdue, due today or due within {@code leadDays}. A scheduled bill is left out
+     * until it is overdue: then the payment may not have gone through. The account totals still count it,
+     * since the money still has to be there.
+     */
     public static Optional<Message> build(Snapshot s, int leadDays, String appUrl) {
         LocalDate today = s.today();
+        List<Row> remind = s.bills().stream().filter(r -> r.scheduledOn() == null || r.due().isBefore(today)).toList();
         List<Field> fields = new ArrayList<>();
-        section(fields, "🔴 Overdue", s.bills(), r -> r.due().isBefore(today),
-                r -> line(r) + " · was due " + DAY.format(r.due()) + " (" + days(ChronoUnit.DAYS.between(r.due(), today)) + ")");
-        section(fields, "🟠 Due today", s.bills(), r -> r.due().equals(today), BillDigest::line);
-        section(fields, "🟡 Next " + days(leadDays), s.bills(),
+        section(fields, "🔴 Overdue", remind, r -> r.due().isBefore(today),
+                r -> line(r) + " · was due " + DAY.format(r.due()) + " (" + days(ChronoUnit.DAYS.between(r.due(), today)) + ")"
+                        + (r.scheduledOn() == null ? "" : " · scheduled for " + DAY.format(r.scheduledOn())));
+        section(fields, "🟠 Due today", remind, r -> r.due().equals(today), BillDigest::line);
+        section(fields, "🟡 Next " + days(leadDays), remind,
                 r -> r.due().isAfter(today) && !r.due().isAfter(today.plusDays(leadDays)),
                 r -> line(r) + " · " + DAY.format(r.due()));
         if (fields.isEmpty()) return Optional.empty();
-        List<String> accounts = s.bills().stream().filter(r -> !r.due().isAfter(today.plusDays(leadDays)))
+        List<String> accounts = remind.stream().filter(r -> !r.due().isAfter(today.plusDays(leadDays)))
                 .map(Row::account).distinct().sorted().toList();
         fields.add(new Field("Accounts", fit(accounts.stream().map(a -> account(s, a)).toList())));
         return Optional.of(new Message(title(today), appUrl + "/bills", fields));

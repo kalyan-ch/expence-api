@@ -22,7 +22,8 @@ import java.util.stream.Stream;
 @RequiredArgsConstructor
 public class DueBillService {
 
-    public record Row(String account, String name, BigDecimal amount, LocalDate due) {}
+    /** {@code scheduledOn}: when the payment is set up to go out, or null. Such a bill only needs a reminder once overdue. */
+    public record Row(String account, String name, BigDecimal amount, LocalDate due, LocalDate scheduledOn) {}
 
     /**
      * {@code bills}: unpaid outgoing rows with an amount and a day, oldest first.
@@ -58,7 +59,7 @@ public class DueBillService {
                 .flatMap(m -> m.getItems().stream()
                         .filter(i -> i.getBillingDay() != null && i.getAmount() != null && i.getAmount().signum() > 0)
                         .filter(filter)
-                        .map(i -> new Row(i.getAccountName(), i.getName(), i.getAmount(), dueDate(m.getMonth(), i.getBillingDay()))))
+                        .map(i -> new Row(i.getAccountName(), i.getName(), i.getAmount(), dueDate(m.getMonth(), i.getBillingDay()), i.getScheduledOn())))
                 .sorted(BY_DUE)
                 .toList();
     }

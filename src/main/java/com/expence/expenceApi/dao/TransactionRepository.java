@@ -45,7 +45,10 @@ public interface TransactionRepository extends JpaRepository<Transaction, UUID>,
 	/** Both legs of a transfer, for editing or deleting it as one unit. */
 	List<Transaction> findAllByTransferGroupId(UUID transferGroupId);
 
-	/** CSV import skips a row that already exists on these four fields. */
-	boolean existsByAccountIdAndOccurredOnAndAmountAndDescription(
+	/**
+	 * How many rows already match on these four fields. CSV import skips that many copies of a row,
+	 * so two identical coffees on one day both import once and neither imports twice.
+	 */
+	long countByAccountIdAndOccurredOnAndAmountAndDescription(
 			UUID accountId, LocalDate occurredOn, BigDecimal amount, String description);
 }

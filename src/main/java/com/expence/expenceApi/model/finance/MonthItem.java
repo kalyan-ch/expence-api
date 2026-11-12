@@ -67,6 +67,10 @@ public class MonthItem {
 	/** Counts toward the month's Expenditure. */
 	@Column(name = "in_expenditure")
 	private boolean inExpenditure;
+
+	/** The day the payment is set up to go out. Reminders skip the bill, and on that day it is marked paid. */
+	@Column(name = "scheduled_on")
+	private LocalDate scheduledOn;
 	@Column(name = "sort_order")
 	private int sortOrder;
 

@@ -200,8 +200,8 @@ class SchemaAndRepositoryTest extends AbstractIntegrationTest {
 		LocalDate occurredOn = LocalDate.of(2026, 9, 7);
 		BigDecimal amount = new BigDecimal("-12.3400");
 
-		assertThat(transactionRepository.existsByAccountIdAndOccurredOnAndAmountAndDescription(
-				checking.getId(), occurredOn, amount, "Coffee")).isFalse();
+		assertThat(transactionRepository.countByAccountIdAndOccurredOnAndAmountAndDescription(
+				checking.getId(), occurredOn, amount, "Coffee")).isZero();
 
 		transactionRepository.save(Transaction.builder()
 				.account(checking)
@@ -212,8 +212,8 @@ class SchemaAndRepositoryTest extends AbstractIntegrationTest {
 				.description("Coffee")
 				.build());
 
-		assertThat(transactionRepository.existsByAccountIdAndOccurredOnAndAmountAndDescription(
-				checking.getId(), occurredOn, amount, "Coffee")).isTrue();
+		assertThat(transactionRepository.countByAccountIdAndOccurredOnAndAmountAndDescription(
+				checking.getId(), occurredOn, amount, "Coffee")).isOne();
 	}
 
 	@Test

@@ -52,4 +52,7 @@ public class MonthItemRequest {
     private LocalDate paidOn;
     /** Null keeps the current choice, or the kind's default on create. */
     private Boolean inExpenditure;
+
+    /** The day the payment is set up to go out; null for none. On that day the bill is marked paid. */
+    private LocalDate scheduledOn;
 }

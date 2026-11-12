@@ -40,6 +40,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 class MonthControllerTest extends AbstractIntegrationTest {
 
+    private static final String RENT = "$.items[?(@.name == 'Rent')]";
+
     @Autowired MockMvc mockMvc;
     @Autowired ObjectMapper objectMapper;
     @Autowired AccountRepository accountRepository;
@@ -294,13 +296,54 @@ class MonthControllerTest extends AbstractIntegrationTest {
         var body = item("Rent", ItemKind.EXPENSE, chase, "2010.82", 1);
         body.put("status", "PAID");
         mockMvc.perform(put("/api/months/2026-10/items/" + rent).contentType("application/json").content(json(body)))
-                .andExpect(jsonPath("$.items[0].status").value("PAID"))
-                .andExpect(jsonPath("$.items[0].paidOn").value(LocalDate.now().toString()))
+                .andExpect(jsonPath(RENT + ".status", contains("PAID")))
+                .andExpect(jsonPath(RENT + ".paidOn", contains(LocalDate.now().toString())))
                 .andExpect(jsonPath("$.unpaidCount").value(5));
         body.put("status", "PENDING");
         mockMvc.perform(put("/api/months/2026-10/items/" + rent).contentType("application/json").content(json(body)))
-                .andExpect(jsonPath("$.items[0].paidOn").doesNotExist())
+                .andExpect(jsonPath(RENT + ".paidOn", contains((Object) null)))
                 .andExpect(jsonPath("$.unpaidCount").value(6));
+    }
+
+    @Test
+    void anEditedBillKeepsItsPlaceAndPaidBillsSinkToTheBottom() throws Exception {
+        // One-off rows share a sort order, like bills set up in the wizard, so only the tie-break orders them.
+        for (String name : new String[] {"Gift", "Book", "Dinner"}) {
+            mockMvc.perform(post("/api/months/2026-10/items").contentType("application/json").content(json(item(name, ItemKind.EXPENSE, dcu, "10.00", 12))));
+        }
+        String day12 = "$.items[?(@.billingDay == 12)].name";
+        var book = item("Book", ItemKind.EXPENSE, dcu, "25.00", 12);
+        mockMvc.perform(put("/api/months/2026-10/items/" + itemId("Book")).contentType("application/json").content(json(book)))
+                .andExpect(jsonPath(day12, contains("Book", "Dinner", "Gift")));
+
+        book.put("status", "PAID");
+        mockMvc.perform(put("/api/months/2026-10/items/" + itemId("Book")).contentType("application/json").content(json(book)))
+                .andExpect(jsonPath(day12, contains("Dinner", "Gift", "Book")))
+                .andExpect(jsonPath("$.items[-1:].name", contains("Book")));
+    }
+
+    @Test
+    void aScheduledBillIsMarkedPaidOnItsScheduledDay() throws Exception {
+        String amex = "$.items[?(@.name == 'Amex Card')]";
+        var later = item("Amex Card", ItemKind.CARD_PAYMENT, dcu, "433.14", 27);
+        later.put("scheduledOn", LocalDate.now().plusDays(1).toString());
+        mockMvc.perform(put("/api/months/2026-10/items/" + itemId("Amex Card")).contentType("application/json").content(json(later)))
+                .andExpect(jsonPath(amex + ".scheduledOn", contains(LocalDate.now().plusDays(1).toString())))
+                .andExpect(jsonPath(amex + ".status", contains("PENDING")));
+
+        // Its day has come: paid, on the day it went out.
+        var past = item("Amex Card", ItemKind.CARD_PAYMENT, dcu, "433.14", 27);
+        past.put("scheduledOn", "2026-10-20");
+        mockMvc.perform(put("/api/months/2026-10/items/" + itemId("Amex Card")).contentType("application/json").content(json(past)))
+                .andExpect(jsonPath(amex + ".status", contains("PAID")))
+                .andExpect(jsonPath(amex + ".paidOn", contains("2026-10-20")));
+
+        // Unticked with the date cleared, it stays unpaid; next month starts unscheduled.
+        mockMvc.perform(put("/api/months/2026-10/items/" + itemId("Amex Card")).contentType("application/json")
+                        .content(json(item("Amex Card", ItemKind.CARD_PAYMENT, dcu, "433.14", 27))))
+                .andExpect(jsonPath(amex + ".status", contains("PENDING")))
+                .andExpect(jsonPath(amex + ".scheduledOn", contains((Object) null)));
+        mockMvc.perform(get("/api/months/2026-11")).andExpect(jsonPath(amex + ".scheduledOn", contains((Object) null)));
     }
 
     @Test
