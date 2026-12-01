@@ -82,7 +82,10 @@ class AccountControllerTest extends AbstractIntegrationTest {
 
         mockMvc.perform(get("/api/accounts/" + account.getId()))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.balance").value(120));
+                .andExpect(jsonPath("$.balance").value(120))
+                .andExpect(jsonPath("$.lastTransactionOn").value(LocalDate.now().toString()));
+        mockMvc.perform(get("/api/accounts"))
+                .andExpect(jsonPath("$[?(@.id == '" + account.getId() + "')].lastTransactionOn", org.hamcrest.Matchers.contains(LocalDate.now().toString())));
     }
 
     @Test

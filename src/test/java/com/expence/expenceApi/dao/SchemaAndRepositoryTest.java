@@ -56,18 +56,19 @@ class SchemaAndRepositoryTest extends AbstractIntegrationTest {
 	}
 
 	@Test
-	@DisplayName("seeds three income and nine expense default categories")
-	void seedsTwelveDefaultCategories() {
+	@DisplayName("seeds four income and eleven expense default categories, the card payment pair excluded")
+	void seedsDefaultCategories() {
 		// Other suites share this database and leave custom categories behind; count defaults only.
 		List<Category> income = categoryRepository.findAllByKindOrderByNameAsc(CategoryKind.INCOME)
 				.stream().filter(Category::isDefault).toList();
 		List<Category> expense = categoryRepository.findAllByKindOrderByNameAsc(CategoryKind.EXPENSE)
 				.stream().filter(Category::isDefault).toList();
 
-		assertThat(income).hasSize(3);
-		assertThat(expense).hasSize(9);
+		assertThat(income).hasSize(4);
+		assertThat(expense).hasSize(11);
 		assertThat(income).extracting(Category::getName)
-				.containsExactly("Interest", "Other Income", "Salary");
+				.containsExactly("Card payment", "Interest", "Other Income", "Salary");
+		assertThat(income.getFirst().isExcluded()).isTrue();
 
 		// A name is unique only within its kind, and matching ignores case.
 		Category other = expense.stream().filter(c -> c.getName().equals("Other")).findFirst().orElseThrow();

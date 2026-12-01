@@ -23,6 +23,9 @@ public class RecurringItemDTO {
     private ItemKind kind;
     private UUID accountId;
     private String accountName;
+    /** Card payments only: the card account it pays into. */
+    private UUID cardAccountId;
+    private String cardAccountName;
     private BigDecimal defaultAmount;
     private Integer billingDay;
     private ItemFrequency frequency;

@@ -30,5 +30,6 @@ public class ImportResultDTO {
     /** {@code row} is 1-based, counting data rows after the header. */
     public record RowError(int row, String message) {}
 
-    public record Row(LocalDate date, String description, BigDecimal amount) {}
+    /** {@code category} is set when a saved rule matched the row. */
+    public record Row(LocalDate date, String description, BigDecimal amount, String category) {}
 }

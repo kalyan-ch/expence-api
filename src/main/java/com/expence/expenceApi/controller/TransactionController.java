@@ -38,10 +38,12 @@ public class TransactionController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
             @RequestParam(required = false) UUID accountId,
             @RequestParam(required = false) UUID categoryId,
+            @RequestParam(defaultValue = "false") boolean uncategorized,
             @RequestParam(required = false) TransactionType type,
+            @RequestParam(required = false) String q,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "50") int size) {
-        return transactionService.list(from, to, accountId, categoryId, type,
+        return transactionService.list(from, to, accountId, categoryId, uncategorized, type, q,
                 page, Math.clamp(size, 1, MAX_PAGE_SIZE));
     }
 

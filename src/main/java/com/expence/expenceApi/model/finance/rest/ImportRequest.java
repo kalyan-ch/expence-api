@@ -41,6 +41,9 @@ public class ImportRequest {
 
     private boolean invertAmounts;
 
+    /** The card statement's own category column, optional. Purchases no rule matched are filed by it. */
+    private String categoryColumn;
+
     /** Reads and checks the whole file but saves nothing, so the mapping can be checked first. */
     private boolean dryRun;
 }

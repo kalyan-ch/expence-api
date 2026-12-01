@@ -25,6 +25,7 @@ import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -42,10 +43,11 @@ public class CsvImportService {
 
     private final AccountService accountService;
     private final TransactionRepository transactionRepository;
+    private final CategoryRuleService categoryRuleService;
 
     private record Sheet(List<String> headers, List<List<String>> rows) {}
 
-    private record Columns(int date, int description, int amount, int debit, int credit) {}
+    private record Columns(int date, int description, int amount, int debit, int credit, int category) {}
 
     /** Duplicates match on these, with the amount's scale ignored (12.5 and 12.50 are one amount). */
     private record Key(LocalDate date, BigDecimal amount, String description) {}
@@ -57,7 +59,8 @@ public class CsvImportService {
 
     /**
      * Each row is read on its own and a bad one becomes an error rather than an abort: one bad line
-     * shouldn't cost the rest of the file. Category is left empty for the user to fill in.
+     * shouldn't cost the rest of the file. Rows are categorised by saved rules, then by the card's own category
+     * column if there is one; the rest are left for the user.
      */
     @Transactional
     public ImportResultDTO importTransactions(MultipartFile file, ImportRequest request) {
@@ -67,6 +70,7 @@ public class CsvImportService {
         DateTimeFormatter dates = formatter(request.getDateFormat());
 
         List<Transaction> toSave = new ArrayList<>();
+        Map<Transaction, String> bankCategories = new IdentityHashMap<>();
         List<RowError> errors = new ArrayList<>();
         Map<Key, Integer> seen = new HashMap<>();
         int skipped = 0;
@@ -79,14 +83,21 @@ public class CsvImportService {
                 int copy = seen.merge(new Key(t.getOccurredOn(), t.getAmount().stripTrailingZeros(), t.getDescription()), 1, Integer::sum);
                 if (copy <= transactionRepository.countByAccountIdAndOccurredOnAndAmountAndDescription(
                         account.getId(), t.getOccurredOn(), t.getAmount(), t.getDescription())) skipped++;
-                else toSave.add(t);
+                else {
+                    toSave.add(t);
+                    if (columns.category() >= 0) bankCategories.put(t, cell(row, columns.category()));
+                }
             } catch (IllegalArgumentException e) {
                 errors.add(new RowError(i + 1, e.getMessage()));
             }
         }
+        // Your rules first, being specific to the merchant; then whatever category the card gave the row.
+        categoryRuleService.categorize(toSave);
+        categoryRuleService.categorizeByBankCategory(bankCategories);
         if (!request.isDryRun()) transactionRepository.saveAll(toSave);
         return new ImportResultDTO(toSave.size(), skipped, errors, toSave.stream().limit(SAMPLE)
-                .map(t -> new ImportResultDTO.Row(t.getOccurredOn(), t.getDescription(), t.getAmount())).toList());
+                .map(t -> new ImportResultDTO.Row(t.getOccurredOn(), t.getDescription(), t.getAmount(),
+                        t.getCategory() == null ? null : t.getCategory().getName())).toList());
     }
 
     private static Transaction transaction(List<String> row, Columns c, DateTimeFormatter dates, boolean invert, Account account) {
@@ -141,7 +152,8 @@ public class CsvImportService {
         return new Columns(index(headers, r.getDateColumn()), index(headers, r.getDescriptionColumn()),
                 signed ? index(headers, r.getAmountColumn()) : -1,
                 signed || isBlank(r.getDebitColumn()) ? -1 : index(headers, r.getDebitColumn()),
-                signed || isBlank(r.getCreditColumn()) ? -1 : index(headers, r.getCreditColumn()));
+                signed || isBlank(r.getCreditColumn()) ? -1 : index(headers, r.getCreditColumn()),
+                isBlank(r.getCategoryColumn()) ? -1 : index(headers, r.getCategoryColumn()));
     }
 
     private static int index(List<String> headers, String name) {

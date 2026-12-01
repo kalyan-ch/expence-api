@@ -59,6 +59,13 @@ public class NotificationService {
                 .orElseGet(() -> BillDigest.allClear(today, props.leadDays(), props.appUrl())));
     }
 
+    /** What the settings page shows: whether a webhook is set, and when and how far ahead the digest looks. */
+    public record Status(boolean enabled, String cron, String zone, int leadDays) {}
+
+    public Status status() {
+        return new Status(discord.enabled(), props.cron(), props.zoneId().getId(), props.leadDays());
+    }
+
     public boolean sendTest() {
         return deliver(new Message("Expence is connected ✅", props.appUrl() + "/bills",
                 List.of(new Field("Bill reminders", "The daily digest will arrive in this channel."))));

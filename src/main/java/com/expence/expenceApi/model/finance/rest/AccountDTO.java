@@ -7,6 +7,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.UUID;
 
 /**
@@ -25,4 +26,6 @@ public class AccountDTO {
     private BigDecimal openingBalance;
     private BigDecimal balance;
     private boolean paymentAccount;
+    /** The newest transaction's date, null with none: shows how current the imports are. */
+    private LocalDate lastTransactionOn;
 }

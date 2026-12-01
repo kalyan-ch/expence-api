@@ -91,7 +91,10 @@ All endpoints are under `/api`. Every month change returns the whole month, beca
 | Months | `GET /months` (list, for the switcher and trend chart), `GET /months/{yyyy-MM}` (fetch, creating if needed) |
 | Month rows | `POST /months/{month}/items`, `PUT/DELETE /months/{month}/items/{id}` |
 | Starting balances | `PUT /months/{month}/balances/{accountId}` |
-| Notifications | `POST /notifications/test`, `POST /notifications/digest`: 204 when sent, 409 with no webhook set, 502 if Discord refused it |
+| Notifications | `GET /notifications/status`; `POST /notifications/test`, `POST /notifications/digest`: 204 when sent, 409 with no webhook set, 502 if Discord refused it |
+| Statement import | `POST /import/preview`, `POST /import/transactions` (multipart; `dryRun=true` checks without saving) |
+| Categorising | `GET/POST /category-rules`, `DELETE /category-rules/{id}`, `POST /category-rules/apply`, `GET /category-rules/merchants` |
+| Subscriptions | `GET/POST /subscriptions`, `PUT/DELETE /subscriptions/{id}`, `GET /subscriptions/suggestions`, `POST /subscriptions/suggestions/dismiss` |
 | Phase 1 ledger | `/categories`, `/transactions`, `/reports/{summary,monthly,by-category}`: built first, not used by the bill plan |
 
 Validation errors return 400 with field errors, missing records 404, and conflicts 409.

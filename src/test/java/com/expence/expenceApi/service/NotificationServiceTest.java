@@ -166,6 +166,14 @@ class NotificationServiceTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void statusSaysWhetherAWebhookIsSetAndWhenTheDigestGoesOut() throws Exception {
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/notifications/status"))
+                .andExpect(jsonPath("$.enabled").value(true))
+                .andExpect(jsonPath("$.cron").value("0 0 8 * * *"))
+                .andExpect(jsonPath("$.leadDays").value(3));
+    }
+
+    @Test
     void testEndpointSaysWhetherDiscordTookIt() throws Exception {
         mockMvc.perform(post("/api/notifications/test")).andExpect(status().isNoContent());
 

@@ -97,7 +97,7 @@ class CsvImportTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void aBankStatementImportsWithItsSignsAndNoCategory() throws Exception {
+    void aBankStatementImportsWithItsSignsAndOnlyKnownMerchantsGetACategory() throws Exception {
         chase(CHASE_CHECKING).andExpect(status().isOk())
                 .andExpect(jsonPath("$.imported").value(3))
                 .andExpect(jsonPath("$.skipped").value(0))
@@ -108,7 +108,9 @@ class CsvImportTest extends AbstractIntegrationTest {
                         tuple(LocalDate.of(2026, 10, 28), "TRADER JOE'S #123", new BigDecimal("-54.2"), TransactionType.EXPENSE),
                         tuple(LocalDate.of(2026, 10, 30), "ACME CORP PAYROLL", new BigDecimal("1985.72"), TransactionType.INCOME),
                         tuple(LocalDate.of(2026, 11, 1), "RENT PAYMENT", new BigDecimal("-2010.82"), TransactionType.EXPENSE));
-        assertThat(saved(checking)).allMatch(t -> t.getCategory() == null);
+        // Trader Joe's is a starter rule; the payroll and rent rows are left for the user.
+        assertThat(saved(checking)).extracting(t -> t.getCategory() == null ? null : t.getCategory().getName())
+                .containsExactly("Groceries", null, null);
     }
 
     @Test

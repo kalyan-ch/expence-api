@@ -48,6 +48,9 @@ public class MonthDTO {
         private ItemKind kind;
         private UUID accountId;
         private String accountName;
+        /** Card payments only: the card account it pays into. */
+        private UUID cardAccountId;
+        private String cardAccountName;
         private BigDecimal amount;
         private Integer billingDay;
         private boolean inExpenditure;

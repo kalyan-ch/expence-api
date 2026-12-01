@@ -59,4 +59,7 @@ public class RecurringItemRequest {
     private Boolean active;
     /** Null keeps the current choice, or the kind's default on create. */
     private Boolean inExpenditure;
+
+    /** A card payment's credit card account. Null keeps the current one; a new card bill gets one named after it. */
+    private UUID cardAccountId;
 }

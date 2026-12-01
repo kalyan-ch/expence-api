@@ -86,6 +86,7 @@ public class CategoryService {
                 .name(category.getName())
                 .kind(category.getKind())
                 .isDefault(category.isDefault())
+                .excluded(category.isExcluded())
                 .build();
     }
 }

@@ -25,6 +25,8 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.contains;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -69,6 +71,45 @@ class RecurringItemControllerTest extends AbstractIntegrationTest {
 
     private String json(Object o) {
         return objectMapper.writeValueAsString(o);
+    }
+
+    @Test
+    void aCardBillGetsACardAccountNamedAfterItUnlessOneIsPicked() throws Exception {
+        String name = "Zephyr Card " + UUID.randomUUID();
+        mockMvc.perform(post("/api/recurring-items").contentType("application/json").content(json(body(name, ItemKind.CARD_PAYMENT, "50.00", 9))))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.cardAccountName").value(name));
+        Account created = accountRepository.findByNameIgnoreCase(name).orElseThrow();
+        assertThat(created.getType()).isEqualTo(AccountType.CREDIT_CARD);
+        assertThat(created.isPaymentAccount()).isFalse();
+
+        Account other = accountRepository.save(Account.builder().name("Other card " + UUID.randomUUID())
+                .type(AccountType.CREDIT_CARD).openingBalance(BigDecimal.ZERO).build());
+        var picked = body("Picked " + UUID.randomUUID(), ItemKind.CARD_PAYMENT, "50.00", 9);
+        picked.put("cardAccountId", other.getId().toString());
+        String id = com.jayway.jsonpath.JsonPath.read(mockMvc.perform(post("/api/recurring-items").contentType("application/json").content(json(picked)))
+                .andExpect(jsonPath("$.cardAccountId").value(other.getId().toString()))
+                .andReturn().getResponse().getContentAsString(), "$.id");
+
+        // Left out on an edit, the card stays; a checking account can't be the card.
+        picked.remove("cardAccountId");
+        mockMvc.perform(put("/api/recurring-items/" + id).contentType("application/json").content(json(picked)))
+                .andExpect(jsonPath("$.cardAccountId").value(other.getId().toString()));
+        picked.put("cardAccountId", chase.getId().toString());
+        mockMvc.perform(put("/api/recurring-items/" + id).contentType("application/json").content(json(picked)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("'" + chase.getName() + "' is not a credit card account"));
+    }
+
+    @Test
+    void onlyCardPaymentsHaveACardAccountAndMonthsCopyIt() throws Exception {
+        mockMvc.perform(post("/api/recurring-items").contentType("application/json").content(json(body("Rent " + UUID.randomUUID(), ItemKind.EXPENSE, "10.00", 1))))
+                .andExpect(jsonPath("$.cardAccountId").doesNotExist());
+        String name = "Zephyr Card " + UUID.randomUUID();
+        mockMvc.perform(post("/api/recurring-items").contentType("application/json").content(json(body(name, ItemKind.CARD_PAYMENT, "50.00", 9))));
+
+        mockMvc.perform(get("/api/months/2031-05"))
+                .andExpect(jsonPath("$.items[?(@.name == '" + name + "')].cardAccountName", contains(name)));
     }
 
     @Test

@@ -4,6 +4,7 @@ import com.expence.expenceApi.dao.MonthItemRepository;
 import com.expence.expenceApi.dao.RecurringItemRepository;
 import com.expence.expenceApi.exception.ConflictException;
 import com.expence.expenceApi.exception.NotFoundException;
+import com.expence.expenceApi.model.finance.ItemKind;
 import com.expence.expenceApi.model.finance.RecurringItem;
 import com.expence.expenceApi.model.finance.rest.RecurringItemDTO;
 import com.expence.expenceApi.model.finance.rest.RecurringItemRequest;
@@ -74,6 +75,8 @@ public class RecurringItemService {
     private void apply(RecurringItem item, RecurringItemRequest request) {
         item.setKind(request.getKind());
         item.setAccount(accountService.requirePayment(request.getAccountId(), item.getAccount()));
+        item.setCardAccount(item.getKind() != ItemKind.CARD_PAYMENT ? null
+                : accountService.requireCard(request.getCardAccountId(), item.getCardAccount(), item.getName()));
         item.setDefaultAmount(request.getDefaultAmount());
         item.setBillingDay(request.getBillingDay());
         item.setInExpenditure(item.getKind().inExpenditure(request.getInExpenditure(), item.getId() == null ? null : item.isInExpenditure()));
@@ -117,6 +120,8 @@ public class RecurringItemService {
                 .kind(item.getKind())
                 .accountId(item.getAccount().getId())
                 .accountName(item.getAccount().getName())
+                .cardAccountId(item.getCardAccount() == null ? null : item.getCardAccount().getId())
+                .cardAccountName(item.getCardAccount() == null ? null : item.getCardAccount().getName())
                 .defaultAmount(item.getDefaultAmount())
                 .billingDay(item.getBillingDay())
                 .inExpenditure(item.isInExpenditure())

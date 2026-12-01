@@ -58,6 +58,11 @@ public class MonthItem {
 	@JoinColumn(name = "account_id")
 	private Account account;
 
+	/** For a card payment, the credit card account it pays into; null for every other kind. */
+	@ManyToOne(fetch = FetchType.EAGER)
+	@JoinColumn(name = "card_account_id")
+	private Account cardAccount;
+
 	/** Positive magnitude, or null for a blank cell (nothing due this month). */
 	private BigDecimal amount;
 

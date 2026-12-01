@@ -43,6 +43,9 @@ public class Category {
 	@Column(name = "is_default")
 	private boolean isDefault;
 
+	/** Money moving between your own accounts (a card payment): left out of reports so it isn't counted twice. */
+	private boolean excluded;
+
 	/** Maintained by Postgres (column DEFAULT); Hibernate only reads it back. */
 	@Column(name = "created_at", insertable = false, updatable = false)
 	private Instant createdAt;

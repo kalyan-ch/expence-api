@@ -35,8 +35,8 @@ public class TransactionService {
 
     @Transactional(readOnly = true)
     public PageDTO<TransactionDTO> list(LocalDate from, LocalDate to, UUID accountId, UUID categoryId,
-                                        TransactionType type, int page, int size) {
-        var spec = TransactionSpecifications.filter(from, to, accountId, categoryId, type);
+                                        boolean uncategorized, TransactionType type, String q, int page, int size) {
+        var spec = TransactionSpecifications.filter(from, to, accountId, categoryId, uncategorized, type, q);
         var result = transactionRepository.findAll(spec, PageRequest.of(page, size, NEWEST_FIRST));
         return PageDTO.of(result, TransactionService::toDto);
     }
@@ -105,10 +105,9 @@ public class TransactionService {
             return null;
         }
         Category category = categoryService.require(request.getCategoryId());
-        CategoryKind expected = request.getType() == TransactionType.INCOME
-                ? CategoryKind.INCOME
-                : CategoryKind.EXPENSE;
-        if (category.getKind() != expected) {
+        // A refund is money in filed under the purchase's expense category, so it nets against that spending.
+        // Income categories (salary, interest) only ever hold money in.
+        if (category.getKind() == CategoryKind.INCOME && request.getType() != TransactionType.INCOME) {
             // "an" is always right here: both INCOME and EXPENSE start with a vowel.
             throw new ConflictException("Category '" + category.getName() + "' is an "
                     + category.getKind().name().toLowerCase() + " category and cannot be used on an "

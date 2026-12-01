@@ -1,6 +1,7 @@
 package com.expence.expenceApi.dao;
 
 import com.expence.expenceApi.model.finance.Transaction;
+import com.expence.expenceApi.model.finance.TransactionType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
@@ -30,17 +31,27 @@ public interface TransactionRepository extends JpaRepository<Transaction, UUID>,
 	 * is the N+1 this exists to avoid.
 	 */
 	@Query("""
-			select t.account.id as accountId, coalesce(sum(t.amount), 0) as total
+			select t.account.id as accountId, coalesce(sum(t.amount), 0) as total, max(t.occurredOn) as lastTransactionOn
 			from Transaction t
 			group by t.account.id
 			""")
 	List<AccountBalanceRow> sumGroupedByAccount();
+
+	/** The newest transaction's date: how current the account's imports are. */
+	@Query("select max(t.occurredOn) from Transaction t where t.account.id = :accountId")
+	LocalDate lastTransactionOn(@Param("accountId") UUID accountId);
 
 	/** Deleting an account is refused while it has transactions; this names the count. */
 	long countByAccountId(UUID accountId);
 
 	/** Deleting a category is refused while it is in use; this names the count. */
 	long countByCategoryId(UUID categoryId);
+
+	/** Purchases since a date, for finding subscription charges and repeating merchants. */
+	List<Transaction> findAllByTypeAndOccurredOnGreaterThanEqual(TransactionType type, LocalDate from);
+
+	/** What is left to categorise: transfer legs never get a category. */
+	List<Transaction> findAllByCategoryIsNullAndTransferGroupIdIsNull();
 
 	/** Both legs of a transfer, for editing or deleting it as one unit. */
 	List<Transaction> findAllByTransferGroupId(UUID transferGroupId);

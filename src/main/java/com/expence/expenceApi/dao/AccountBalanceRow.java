@@ -1,6 +1,7 @@
 package com.expence.expenceApi.dao;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.UUID;
 
 /**
@@ -14,4 +15,6 @@ public interface AccountBalanceRow {
 	UUID getAccountId();
 
 	BigDecimal getTotal();
+
+	LocalDate getLastTransactionOn();
 }

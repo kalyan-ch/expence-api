@@ -55,4 +55,7 @@ public class MonthItemRequest {
 
     /** The day the payment is set up to go out; null for none. On that day the bill is marked paid. */
     private LocalDate scheduledOn;
+
+    /** A card payment's credit card account; null keeps the current one. */
+    private UUID cardAccountId;
 }

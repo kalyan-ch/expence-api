@@ -128,6 +128,9 @@ public class MonthService {
         item.setName(request.getName().trim());
         item.setKind(request.getKind());
         item.setAccount(accountService.requirePayment(request.getAccountId(), item.getAccount()));
+        // A one-off card payment may have no card; a row copied from a card bill keeps the bill's.
+        Account card = request.getCardAccountId() == null ? item.getCardAccount() : accountService.requireCard(request.getCardAccountId(), null, null);
+        item.setCardAccount(item.getKind() == ItemKind.CARD_PAYMENT ? card : null);
         item.setAmount(request.getAmount());
         item.setBillingDay(request.getBillingDay());
         item.setInExpenditure(item.getKind().inExpenditure(request.getInExpenditure(), item.getId() == null ? null : item.isInExpenditure()));
@@ -190,6 +193,7 @@ public class MonthService {
                         .name(r.getName())
                         .kind(r.getKind())
                         .account(r.getAccount())
+                        .cardAccount(r.getCardAccount())
                         .amount(r.getDefaultAmount())
                         .billingDay(day)
                         .inExpenditure(r.isInExpenditure())
@@ -241,6 +245,8 @@ public class MonthService {
                 .kind(item.getKind())
                 .accountId(item.getAccount().getId())
                 .accountName(item.getAccount().getName())
+                .cardAccountId(item.getCardAccount() == null ? null : item.getCardAccount().getId())
+                .cardAccountName(item.getCardAccount() == null ? null : item.getCardAccount().getName())
                 .amount(item.getAmount())
                 .billingDay(item.getBillingDay())
                 .inExpenditure(item.isInExpenditure())

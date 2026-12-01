@@ -17,7 +17,7 @@ public final class TransactionSpecifications {
 
     /** Every argument is optional; a null one contributes no predicate. */
     public static Specification<Transaction> filter(LocalDate from, LocalDate to, UUID accountId,
-                                                    UUID categoryId, TransactionType type) {
+                                                    UUID categoryId, boolean uncategorized, TransactionType type, String q) {
         return (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
             if (from != null) {
@@ -31,6 +31,14 @@ public final class TransactionSpecifications {
             }
             if (categoryId != null) {
                 predicates.add(cb.equal(root.get("category").get("id"), categoryId));
+            }
+            if (uncategorized) {
+                predicates.add(cb.isNull(root.get("category")));
+            }
+            if (q != null && !q.isBlank()) {
+                // Case-insensitive "contains"; % and _ typed by the user are matched literally.
+                String like = "%" + q.trim().toLowerCase().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
+                predicates.add(cb.like(cb.lower(root.get("description")), like, '\\'));
             }
             if (type != null) {
                 predicates.add(cb.equal(root.get("type"), type));

@@ -6,6 +6,7 @@ import com.expence.expenceApi.dao.TransactionRepository;
 import com.expence.expenceApi.exception.ConflictException;
 import com.expence.expenceApi.exception.NotFoundException;
 import com.expence.expenceApi.model.finance.Account;
+import com.expence.expenceApi.model.finance.AccountType;
 import com.expence.expenceApi.model.finance.rest.AccountDTO;
 import com.expence.expenceApi.model.finance.rest.AccountRequest;
 import lombok.RequiredArgsConstructor;
@@ -13,6 +14,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -28,10 +30,13 @@ public class AccountService {
 
     @Transactional(readOnly = true)
     public List<AccountDTO> list() {
-        Map<UUID, BigDecimal> totals = transactionRepository.sumGroupedByAccount().stream()
-                .collect(Collectors.toMap(AccountBalanceRow::getAccountId, AccountBalanceRow::getTotal));
+        Map<UUID, AccountBalanceRow> totals = transactionRepository.sumGroupedByAccount().stream()
+                .collect(Collectors.toMap(AccountBalanceRow::getAccountId, r -> r));
         return accountRepository.findAll().stream()
-                .map(a -> toDto(a, totals.getOrDefault(a.getId(), BigDecimal.ZERO)))
+                .map(a -> {
+                    AccountBalanceRow row = totals.get(a.getId());
+                    return row == null ? toDto(a, BigDecimal.ZERO, null) : toDto(a, row.getTotal(), row.getLastTransactionOn());
+                })
                 .sorted(Comparator.comparing(AccountDTO::getName, String.CASE_INSENSITIVE_ORDER))
                 .toList();
     }
@@ -39,8 +44,7 @@ public class AccountService {
     @Transactional(readOnly = true)
     public AccountDTO get(UUID id) {
         Account account = require(id);
-        BigDecimal sum = transactionRepository.sumByAccountId(id);
-        return toDto(account, sum);
+        return toDto(account, transactionRepository.sumByAccountId(id), transactionRepository.lastTransactionOn(id));
     }
 
     @Transactional(readOnly = true)
@@ -56,6 +60,22 @@ public class AccountService {
         Account account = require(id);
         if (!account.isPaymentAccount()) {
             throw new IllegalArgumentException("'" + account.getName() + "' is not a payment account");
+        }
+        return account;
+    }
+
+    /**
+     * The credit card account a card payment pays into: the one asked for, else the current one, else the card
+     * account named after the bill, created if there isn't one.
+     */
+    @Transactional
+    public Account requireCard(UUID id, Account current, String billName) {
+        if (id == null && current != null) return current;
+        Account account = id != null ? require(id) : accountRepository.findByNameIgnoreCase(billName)
+                .orElseGet(() -> accountRepository.save(Account.builder().name(billName).type(AccountType.CREDIT_CARD)
+                        .openingBalance(BigDecimal.ZERO).paymentAccount(false).build()));
+        if (account.getType() != AccountType.CREDIT_CARD) {
+            throw new IllegalArgumentException("'" + account.getName() + "' is not a credit card account");
         }
         return account;
     }
@@ -80,7 +100,7 @@ public class AccountService {
                 .paymentAccount(Boolean.TRUE.equals(request.getPaymentAccount()))
                 .build();
         account = accountRepository.save(account);
-        return toDto(account, BigDecimal.ZERO);
+        return toDto(account, BigDecimal.ZERO, null);
     }
 
     @Transactional
@@ -95,8 +115,7 @@ public class AccountService {
         account.setOpeningBalance(request.getOpeningBalance());
         account.setPaymentAccount(Boolean.TRUE.equals(request.getPaymentAccount()));
         account = accountRepository.save(account);
-        BigDecimal sum = transactionRepository.sumByAccountId(id);
-        return toDto(account, sum);
+        return toDto(account, transactionRepository.sumByAccountId(id), transactionRepository.lastTransactionOn(id));
     }
 
     @Transactional
@@ -110,7 +129,7 @@ public class AccountService {
         accountRepository.delete(account);
     }
 
-    private static AccountDTO toDto(Account account, BigDecimal sum) {
+    private static AccountDTO toDto(Account account, BigDecimal sum, LocalDate lastTransactionOn) {
         BigDecimal opening = account.getOpeningBalance() != null ? account.getOpeningBalance() : BigDecimal.ZERO;
         return AccountDTO.builder()
                 .id(account.getId())
@@ -119,6 +138,7 @@ public class AccountService {
                 .openingBalance(opening)
                 .balance(opening.add(sum))
                 .paymentAccount(account.isPaymentAccount())
+                .lastTransactionOn(lastTransactionOn)
                 .build();
     }
 }

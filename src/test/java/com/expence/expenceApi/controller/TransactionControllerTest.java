@@ -111,14 +111,24 @@ class TransactionControllerTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void incomeWithExpenseCategoryReturns409() throws Exception {
+    void aRefundCanTakeAnExpenseCategory() throws Exception {
         mockMvc.perform(post("/api/transactions")
                         .contentType("application/json")
                         .content(objectMapper.writeValueAsString(
                                 body(checking, groceries, "10.00", TransactionType.INCOME, LocalDate.now()))))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.categoryName").value(groceries.getName()));
+    }
+
+    @Test
+    void expenseWithIncomeCategoryReturns409() throws Exception {
+        mockMvc.perform(post("/api/transactions")
+                        .contentType("application/json")
+                        .content(objectMapper.writeValueAsString(
+                                body(checking, salary, "10.00", TransactionType.EXPENSE, LocalDate.now()))))
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.message").value("Category '" + groceries.getName()
-                        + "' is an expense category and cannot be used on an income transaction"));
+                .andExpect(jsonPath("$.message").value("Category '" + salary.getName()
+                        + "' is an income category and cannot be used on an expense transaction"));
     }
 
     @Test
