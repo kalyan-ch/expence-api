@@ -88,6 +88,11 @@ class MonthControllerTest extends AbstractIntegrationTest {
                 .account(account).startingBalance(new BigDecimal(amount)).build());
     }
 
+    /** One account's field in the month's account panel, found by id: the panel lists every payment account. */
+    private static String acct(Account a, String field) {
+        return "$.accounts[?(@.accountId == '" + a.getId() + "')]." + field;
+    }
+
     @Test
     void octoberReproducesTheSheet() throws Exception {
         mockMvc.perform(get("/api/months/2026-10")).andExpect(status().isOk());
@@ -101,12 +106,12 @@ class MonthControllerTest extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.total").value(3633.28))
                 .andExpect(jsonPath("$.expenditure").value(3633.28))
                 .andExpect(jsonPath("$.unpaidCount").value(6))
-                .andExpect(jsonPath("$.accounts[0].accountName").value(chase.getName()))
-                .andExpect(jsonPath("$.accounts[0].expenses").value(2425.26))
-                .andExpect(jsonPath("$.accounts[0].income").value(3971.44))
-                .andExpect(jsonPath("$.accounts[0].remaining").value(4462.09))
-                .andExpect(jsonPath("$.accounts[1].expenses").value(1208.02))
-                .andExpect(jsonPath("$.accounts[1].remaining").value(7234.93));
+                .andExpect(jsonPath(acct(chase, "accountName"), contains(chase.getName())))
+                .andExpect(jsonPath(acct(chase, "expenses"), contains(2425.26)))
+                .andExpect(jsonPath(acct(chase, "income"), contains(3971.44)))
+                .andExpect(jsonPath(acct(chase, "remaining"), contains(4462.09)))
+                .andExpect(jsonPath(acct(dcu, "expenses"), contains(1208.02)))
+                .andExpect(jsonPath(acct(dcu, "remaining"), contains(7234.93)));
     }
 
     @Test
@@ -125,7 +130,7 @@ class MonthControllerTest extends AbstractIntegrationTest {
         mockMvc.perform(get("/api/months/2026-10"))
                 .andExpect(jsonPath("$.total").value(4133.28))
                 .andExpect(jsonPath("$.expenditure").value(3633.28))
-                .andExpect(jsonPath("$.accounts[0].expenses").value(2925.26));
+                .andExpect(jsonPath(acct(chase, "expenses"), contains(2925.26)));
     }
 
     @Test
@@ -153,7 +158,7 @@ class MonthControllerTest extends AbstractIntegrationTest {
         // Every other Friday from Sep 18: three in October, two in November.
         mockMvc.perform(get("/api/months/2026-10"))
                 .andExpect(jsonPath(PAYDAYS, contains(2, 16, 30)))
-                .andExpect(jsonPath("$.accounts[0].income").value(6971.44));
+                .andExpect(jsonPath(acct(chase, "income"), contains(6971.44)));
         mockMvc.perform(get("/api/months/2026-11")).andExpect(jsonPath(PAYDAYS, contains(13, 27)));
     }
 
@@ -221,7 +226,11 @@ class MonthControllerTest extends AbstractIntegrationTest {
     }
 
     private String itemId(String name) throws Exception {
-        String json = mockMvc.perform(get("/api/months/2026-10")).andReturn().getResponse().getContentAsString();
+        return itemId("2026-10", name);
+    }
+
+    private String itemId(String month, String name) throws Exception {
+        String json = mockMvc.perform(get("/api/months/" + month)).andReturn().getResponse().getContentAsString();
         return objectMapper.readTree(json).get("items").valueStream()
                 .filter(i -> i.get("name").asString().equals(name)).findFirst().orElseThrow().get("id").asString();
     }
@@ -245,11 +254,11 @@ class MonthControllerTest extends AbstractIntegrationTest {
         mockMvc.perform(put("/api/months/2026-10/balances/" + chase.getId()).contentType("application/json")
                         .content("{\"startingBalance\": 2915.91}"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.accounts[0].startingBalance").value(2915.91))
-                .andExpect(jsonPath("$.accounts[0].remaining").value(4462.09));
+                .andExpect(jsonPath(acct(chase, "startingBalance"), contains(2915.91)))
+                .andExpect(jsonPath(acct(chase, "remaining"), contains(4462.09)));
         mockMvc.perform(put("/api/months/2026-10/balances/" + chase.getId()).contentType("application/json")
                         .content("{\"startingBalance\": 3000}"))
-                .andExpect(jsonPath("$.accounts[0].remaining").value(4546.18));
+                .andExpect(jsonPath(acct(chase, "remaining"), contains(4546.18)));
     }
 
     @Test
@@ -377,5 +386,25 @@ class MonthControllerTest extends AbstractIntegrationTest {
         mockMvc.perform(delete("/api/months/2026-11/items/" + rent))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.message").value("Bill not found"));
+    }
+
+    @Test
+    void aPaymentAccountWithNothingThisMonthStillGetsARowToTypeItsBalance() throws Exception {
+        Account savings = account("Spare");
+        mockMvc.perform(get("/api/months/2026-10"))
+                .andExpect(jsonPath(acct(savings, "startingBalance"), contains((Object) null)))
+                .andExpect(jsonPath(acct(savings, "remaining"), contains(0)));
+    }
+
+    @Test
+    void eachBillCarriesLastMonthsAmountAsItsEstimate() throws Exception {
+        mockMvc.perform(get("/api/months/2026-09")).andExpect(jsonPath(RENT + ".lastAmount", contains((Object) null)));
+        var rent = item("Rent", ItemKind.EXPENSE, chase, "2100.00", 1);
+        mockMvc.perform(put("/api/months/2026-09/items/" + itemId("2026-09", "Rent")).contentType("application/json").content(json(rent)));
+
+        mockMvc.perform(get("/api/months/2026-10"))
+                .andExpect(jsonPath(RENT + ".amount", contains(2010.82)))
+                .andExpect(jsonPath(RENT + ".lastAmount", contains(2100.0)))
+                .andExpect(jsonPath("$.items[?(@.name == 'India')].lastAmount", contains((Object) null)));
     }
 }

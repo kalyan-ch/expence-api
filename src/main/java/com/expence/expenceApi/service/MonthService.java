@@ -25,6 +25,7 @@ import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -145,10 +146,11 @@ public class MonthService {
         YearMonth month = YearMonth.from(plan.getMonth());
         List<MonthItem> items = monthItemRepository.findAllByPlanMonthId(plan.getId());
         List<MonthBalance> balances = monthBalanceRepository.findAllByPlanMonthId(plan.getId());
+        Map<String, BigDecimal> last = lastAmounts(month.minusMonths(1));
         return MonthDTO.builder()
                 .month(month)
-                .items(items.stream().sorted(SHEET_ORDER).map(MonthService::toDto).toList())
-                .accounts(accountTotals(items, balances))
+                .items(items.stream().sorted(SHEET_ORDER).map(i -> toDto(i, last)).toList())
+                .accounts(accountTotals(items, balances, accountService.paymentAccounts()))
                 .total(sum(items, i -> OUTGOING.contains(i.getKind())))
                 .expenditure(sum(items, MonthItem::isInExpenditure))
                 .unpaidCount((int) items.stream().filter(MonthService::isDue).count())
@@ -202,10 +204,26 @@ public class MonthService {
                 .toList());
     }
 
-    /** One row per account that has a balance or an item this month, sorted by name. */
-    private static List<MonthDTO.AccountTotals> accountTotals(List<MonthItem> items, List<MonthBalance> balances) {
+    /**
+     * Last month's amount per recurring bill and day, read without opening that month. A bill that
+     * lands twice a month matches by day; one whose day moved falls back to its first row.
+     */
+    private Map<String, BigDecimal> lastAmounts(YearMonth month) {
+        Map<String, BigDecimal> last = new HashMap<>();
+        planMonthRepository.findByMonth(month.atDay(1)).ifPresent(plan -> monthItemRepository.findAllByPlanMonthId(plan.getId()).stream()
+                .filter(i -> i.getRecurringItem() != null && i.getAmount() != null)
+                .forEach(i -> {
+                    last.putIfAbsent(i.getRecurringItem().getId().toString(), i.getAmount());
+                    last.put(i.getRecurringItem().getId() + ":" + i.getBillingDay(), i.getAmount());
+                }));
+        return last;
+    }
+
+    /** One row per payment account, plus any other account with a balance or an item this month, sorted by name. */
+    private static List<MonthDTO.AccountTotals> accountTotals(List<MonthItem> items, List<MonthBalance> balances, List<Account> payment) {
         Map<String, Account> accounts = new TreeMap<>();
-        Stream.concat(items.stream().map(MonthItem::getAccount), balances.stream().map(MonthBalance::getAccount))
+        Stream.of(payment.stream(), items.stream().map(MonthItem::getAccount), balances.stream().map(MonthBalance::getAccount))
+                .flatMap(s -> s)
                 .forEach(a -> accounts.put(a.getName(), a));
         return accounts.values().stream().map(account -> {
             BigDecimal start = balances.stream()
@@ -237,7 +255,8 @@ public class MonthService {
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
-    private static MonthDTO.Item toDto(MonthItem item) {
+    private static MonthDTO.Item toDto(MonthItem item, Map<String, BigDecimal> last) {
+        String recurring = item.getRecurringItem() == null ? null : item.getRecurringItem().getId().toString();
         return MonthDTO.Item.builder()
                 .id(item.getId())
                 .recurringItemId(item.getRecurringItem() == null ? null : item.getRecurringItem().getId())
@@ -248,6 +267,7 @@ public class MonthService {
                 .cardAccountId(item.getCardAccount() == null ? null : item.getCardAccount().getId())
                 .cardAccountName(item.getCardAccount() == null ? null : item.getCardAccount().getName())
                 .amount(item.getAmount())
+                .lastAmount(recurring == null ? null : last.getOrDefault(recurring + ":" + item.getBillingDay(), last.get(recurring)))
                 .billingDay(item.getBillingDay())
                 .inExpenditure(item.isInExpenditure())
                 .scheduledOn(item.getScheduledOn())

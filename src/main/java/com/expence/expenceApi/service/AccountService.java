@@ -80,6 +80,12 @@ public class AccountService {
         return account;
     }
 
+    /** The checking accounts bills are paid from: each gets a row on every month's sheet. */
+    @Transactional(readOnly = true)
+    public List<Account> paymentAccounts() {
+        return accountRepository.findAllByPaymentAccountTrue();
+    }
+
     @Transactional(readOnly = true)
     public BigDecimal totalBalance() {
         return list().stream()

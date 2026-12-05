@@ -52,6 +52,8 @@ public class MonthDTO {
         private UUID cardAccountId;
         private String cardAccountName;
         private BigDecimal amount;
+        /** The same bill's amount last month, if it had one: the estimate for a blank amount. */
+        private BigDecimal lastAmount;
         private Integer billingDay;
         private boolean inExpenditure;
         private LocalDate scheduledOn;
