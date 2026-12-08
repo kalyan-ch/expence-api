@@ -133,7 +133,7 @@ public class TransactionService {
         return trimmed.isEmpty() ? null : trimmed;
     }
 
-    public static TransactionDTO toDto(Transaction transaction) {
+    private static TransactionDTO toDto(Transaction transaction) {
         Category category = transaction.getCategory();
         return TransactionDTO.builder()
                 .id(transaction.getId())

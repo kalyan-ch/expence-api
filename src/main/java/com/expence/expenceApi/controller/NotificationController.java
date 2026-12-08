@@ -1,6 +1,6 @@
 package com.expence.expenceApi.controller;
 
-import com.expence.expenceApi.service.NotificationService;
+import com.expence.expenceApi.service.notify.NotificationService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;

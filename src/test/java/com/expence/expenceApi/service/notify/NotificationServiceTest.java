@@ -1,4 +1,4 @@
-package com.expence.expenceApi.service;
+package com.expence.expenceApi.service.notify;
 
 import com.expence.expenceApi.AbstractIntegrationTest;
 import com.expence.expenceApi.dao.AccountRepository;
@@ -13,8 +13,8 @@ import com.expence.expenceApi.model.finance.ItemStatus;
 import com.expence.expenceApi.model.finance.MonthBalance;
 import com.expence.expenceApi.model.finance.MonthItem;
 import com.expence.expenceApi.model.finance.PlanMonth;
-import com.expence.expenceApi.service.DiscordNotifier.Message;
-import com.expence.expenceApi.service.DueBillService.Row;
+import com.expence.expenceApi.service.notify.DiscordNotifier.Message;
+import com.expence.expenceApi.service.notify.DueBillService.Row;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;

@@ -1,10 +1,10 @@
-package com.expence.expenceApi.service;
+package com.expence.expenceApi.service.notify;
 
 import com.expence.expenceApi.config.NotifyProperties;
 import com.expence.expenceApi.dao.NotificationLogRepository;
 import com.expence.expenceApi.exception.ConflictException;
-import com.expence.expenceApi.service.DiscordNotifier.Field;
-import com.expence.expenceApi.service.DiscordNotifier.Message;
+import com.expence.expenceApi.service.notify.DiscordNotifier.Field;
+import com.expence.expenceApi.service.notify.DiscordNotifier.Message;
 import lombok.RequiredArgsConstructor;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;

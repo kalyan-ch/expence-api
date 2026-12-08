@@ -1,4 +1,4 @@
-package com.expence.expenceApi.service;
+package com.expence.expenceApi.service.notify;
 
 import com.expence.expenceApi.config.NotifyProperties;
 import lombok.extern.slf4j.Slf4j;

@@ -37,7 +37,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 // Merchants are made-up words (zephyrmart) and dates are in 2031, so other suites' rows never match.
 @Transactional
 @AutoConfigureMockMvc
-class CategoryRuleTest extends AbstractIntegrationTest {
+class CategoryRuleControllerTest extends AbstractIntegrationTest {
 
     @Autowired MockMvc mockMvc;
     @Autowired AccountRepository accountRepository;

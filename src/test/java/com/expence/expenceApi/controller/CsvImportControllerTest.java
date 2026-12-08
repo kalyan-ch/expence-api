@@ -35,7 +35,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 // Each layout below is a real bank's export: the point is that statements import as the banks write them.
 @Transactional
 @AutoConfigureMockMvc
-class CsvImportTest extends AbstractIntegrationTest {
+class CsvImportControllerTest extends AbstractIntegrationTest {
 
     private static final String CHASE_CHECKING = """
             Details,Posting Date,Description,Amount,Type,Balance,Check or Slip #

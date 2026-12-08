@@ -1,9 +1,9 @@
-package com.expence.expenceApi.service;
+package com.expence.expenceApi.service.notify;
 
-import com.expence.expenceApi.service.DiscordNotifier.Field;
-import com.expence.expenceApi.service.DiscordNotifier.Message;
-import com.expence.expenceApi.service.DueBillService.Row;
-import com.expence.expenceApi.service.DueBillService.Snapshot;
+import com.expence.expenceApi.service.notify.DiscordNotifier.Field;
+import com.expence.expenceApi.service.notify.DiscordNotifier.Message;
+import com.expence.expenceApi.service.notify.DueBillService.Row;
+import com.expence.expenceApi.service.notify.DueBillService.Snapshot;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;

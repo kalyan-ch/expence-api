@@ -1,8 +1,8 @@
-package com.expence.expenceApi.service;
+package com.expence.expenceApi.service.notify;
 
 import com.expence.expenceApi.config.NotifyProperties;
-import com.expence.expenceApi.service.DiscordNotifier.Field;
-import com.expence.expenceApi.service.DiscordNotifier.Message;
+import com.expence.expenceApi.service.notify.DiscordNotifier.Field;
+import com.expence.expenceApi.service.notify.DiscordNotifier.Message;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;

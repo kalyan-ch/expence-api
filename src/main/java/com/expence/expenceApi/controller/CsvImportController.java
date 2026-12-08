@@ -18,7 +18,7 @@ import org.springframework.web.multipart.MultipartFile;
 @RestController
 @RequestMapping("/api/import")
 @RequiredArgsConstructor
-public class CsvIoController {
+public class CsvImportController {
 
     private final CsvImportService csvImportService;
 
