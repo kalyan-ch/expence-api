@@ -56,7 +56,7 @@ class SchemaAndRepositoryTest extends AbstractIntegrationTest {
 	}
 
 	@Test
-	@DisplayName("seeds four income and eleven expense default categories, the card payment pair excluded")
+	@DisplayName("seeds four income and thirteen expense default categories, the card payment pair excluded")
 	void seedsDefaultCategories() {
 		// Other suites share this database and leave custom categories behind; count defaults only.
 		List<Category> income = categoryRepository.findAllByKindOrderByNameAsc(CategoryKind.INCOME)
@@ -65,7 +65,7 @@ class SchemaAndRepositoryTest extends AbstractIntegrationTest {
 				.stream().filter(Category::isDefault).toList();
 
 		assertThat(income).hasSize(4);
-		assertThat(expense).hasSize(11);
+		assertThat(expense).hasSize(13);
 		assertThat(income).extracting(Category::getName)
 				.containsExactly("Card payment", "Interest", "Other Income", "Salary");
 		assertThat(income.getFirst().isExcluded()).isTrue();

@@ -170,8 +170,9 @@ public class CsvImportService {
     }
 
     /**
-     * The header is the first row as wide as the widest row near the top. That skips the summary lines
-     * some banks put first (Bank of America) and a byte-order mark from Excel.
+     * The header is the first row as wide as the widest row near the top, counting up to the last filled cell.
+     * That skips the summary lines some banks put first (Bank of America) and a byte-order mark from Excel, and
+     * the trailing comma on Chase's data rows doesn't make them out-wide the header.
      */
     private static Sheet read(MultipartFile file) {
         String text;
@@ -186,12 +187,19 @@ public class CsvImportService {
         } catch (IOException | UncheckedIOException e) {
             throw new IllegalArgumentException("The file isn't a readable CSV");
         }
-        int width = records.stream().limit(HEADER_SEARCH).mapToInt(List::size).max().orElse(0);
+        int width = records.stream().limit(HEADER_SEARCH).mapToInt(CsvImportService::filled).max().orElse(0);
         if (width < 2) throw new IllegalArgumentException("The file has no columns to import");
-        int header = IntStream.range(0, records.size()).filter(i -> records.get(i).size() == width).findFirst().orElseThrow();
+        int header = IntStream.range(0, records.size()).filter(i -> filled(records.get(i)) == width).findFirst().orElseThrow();
         List<String> headers = IntStream.range(0, width)
                 .mapToObj(i -> records.get(header).get(i).isBlank() ? "Column " + (i + 1) : records.get(header).get(i)).toList();
         return new Sheet(headers, records.subList(header + 1, records.size()));
+    }
+
+    /** Cells up to the last non-blank one. */
+    private static int filled(List<String> row) {
+        int n = row.size();
+        while (n > 0 && row.get(n - 1).isBlank()) n--;
+        return n;
     }
 
     private static String cell(List<String> row, int index) {

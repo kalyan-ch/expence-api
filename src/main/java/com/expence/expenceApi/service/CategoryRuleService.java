@@ -60,10 +60,15 @@ public class CategoryRuleService {
             Map.entry("Entertainment", List.of("entertainment", "movie", "music", "streaming", "recreation")),
             Map.entry("Shopping", List.of("merchandise", "shopping", "department store", "clothing", "home")));
 
-    /** Lower case, letters only, single letters dropped: digits, store numbers and "*" codes vary per purchase. */
+    /**
+     * Lower case, single letters dropped, and no numbers: store numbers, dates and reference codes vary per purchase.
+     * Digits at a word's ends are trimmed ("FORDCREDIT261207" is fordcredit); a word with digits inside is a code
+     * ("RMTLY* AE8A6") and goes, so every transfer from one merchant groups together.
+     */
     static String words(String text) {
-        return Arrays.stream(text.toLowerCase(Locale.ROOT).split("[^a-z]+"))
-                .filter(w -> w.length() > 1)
+        return Arrays.stream(text.toLowerCase(Locale.ROOT).split("[^a-z0-9]+"))
+                .map(w -> w.replaceAll("^\\d+|\\d+$", ""))
+                .filter(w -> w.length() > 1 && w.chars().noneMatch(Character::isDigit))
                 .collect(Collectors.joining(" "));
     }
 

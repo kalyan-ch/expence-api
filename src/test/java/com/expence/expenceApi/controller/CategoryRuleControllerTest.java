@@ -100,6 +100,36 @@ class CategoryRuleControllerTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void aBatchFilesEveryGoodRowAndReportsTheBadOne() throws Exception {
+        Transaction a = spend("ZEPHYRMART #1", "-10.00", 10);
+        Transaction b = spend("QUIXOTIC BISTRO", "-20.00", 10);
+        Category dining = categoryRepository.save(Category.builder().name("Eats " + UUID.randomUUID()).kind(CategoryKind.EXPENSE).build());
+        String body = "[{\"pattern\":\"zephyrmart\",\"categoryId\":\"" + groceries.getId() + "\"},"
+                + "{\"pattern\":\"#123\",\"categoryId\":\"" + groceries.getId() + "\"},"
+                + "{\"pattern\":\"quixotic bistro\",\"categoryId\":\"" + dining.getId() + "\"}]";
+
+        mockMvc.perform(post("/api/category-rules/batch").contentType("application/json").content(body))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].applied").value(1))
+                .andExpect(jsonPath("$[0].error").doesNotExist())
+                .andExpect(jsonPath("$[1].error").value("A rule needs a merchant name with letters in it"))
+                .andExpect(jsonPath("$[2].error").doesNotExist());
+
+        assertThat(a.getCategory()).isEqualTo(groceries);
+        assertThat(b.getCategory()).isEqualTo(dining);
+    }
+
+    @Test
+    void transfersWithDifferentReferenceCodesAreOneMerchant() throws Exception {
+        // Each transfer carries its own code: "AE8A6" used to leave "ae" behind and split the group.
+        spend("ZPHRSEND* AE8A6 ZEPHYRSEND.COM WA   03/26", "-200.00", 6);
+        spend("ZPHRSEND* F5C67 ZEPHYRSEND.COM WA   08/24", "-150.00", 7);
+
+        mockMvc.perform(get("/api/category-rules/merchants"))
+                .andExpect(jsonPath("$[?(@.key == 'zphrsend zephyrsend com')].count", contains(2)));
+    }
+
+    @Test
     void theLongestMatchingRuleWinsAndDeletingARuleKeepsWhatItFiled() throws Exception {
         rule("zephyrmart", groceries);
         rule("zephyrmart gas", bonus);
@@ -178,6 +208,19 @@ class CategoryRuleControllerTest extends AbstractIntegrationTest {
         assertThat(eats.getCategory().getName()).isEqualTo("Dining");
         assertThat(trip.getCategory().getName()).isEqualTo("Transport");
         assertThat(misc.getCategory()).isNull();
+    }
+
+    @Test
+    void brokerageTransfersGoToSavingsAndSoftwareToUtilities() throws Exception {
+        Transaction invest = spend("VANGUARD BUY INVESTMENT PPD ID: 1234", "-500.00", 9);
+        Transaction ai = spend("OPENAI *CHATGPT SUBSCR", "-20.00", 9);
+        Transaction back = spend("ROBINHOOD FUNDS WITHDRAWAL", "300.00", 9);
+
+        mockMvc.perform(post("/api/category-rules/apply")).andExpect(status().isOk());
+
+        assertThat(invest.getCategory().getName()).isEqualTo("Savings");
+        assertThat(ai.getCategory().getName()).isEqualTo("Utilities");
+        assertThat(back.getCategory()).isNull();
     }
 
     private Transaction on(Account account, String description, String amount) {

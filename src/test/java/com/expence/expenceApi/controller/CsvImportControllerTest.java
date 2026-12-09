@@ -97,6 +97,22 @@ class CsvImportControllerTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void previewKeepsChasesHeaderThoughEveryDataRowEndsInAnExtraComma() throws Exception {
+        // As Chase exports checking: an empty "Check or Slip #" and then a trailing comma, one field wider than the header.
+        String csv = "Details,Posting Date,Description,Amount,Type,Balance,Check or Slip #\n"
+                + "DEBIT,11/28/2026,\"TRADER JOE'S #123\",-54.20,DEBIT_CARD,2915.91,,\n"
+                + "CREDIT,11/30/2026,ACME CORP PAYROLL,1985.72,ACH_CREDIT,4901.63,,\n";
+
+        mockMvc.perform(multipart("/api/import/preview").file(file(csv)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.headers", contains("Details", "Posting Date", "Description", "Amount", "Type", "Balance", "Check or Slip #")))
+                .andExpect(jsonPath("$.rowCount").value(2));
+        chase(csv).andExpect(status().isOk())
+                .andExpect(jsonPath("$.imported").value(2))
+                .andExpect(jsonPath("$.errors", hasSize(0)));
+    }
+
+    @Test
     void aBankStatementImportsWithItsSignsAndOnlyKnownMerchantsGetACategory() throws Exception {
         chase(CHASE_CHECKING).andExpect(status().isOk())
                 .andExpect(jsonPath("$.imported").value(3))

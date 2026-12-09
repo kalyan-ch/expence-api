@@ -1,5 +1,6 @@
 package com.expence.expenceApi.controller;
 
+import com.expence.expenceApi.exception.NotFoundException;
 import com.expence.expenceApi.model.finance.rest.CategoryRuleDTO;
 import com.expence.expenceApi.model.finance.rest.CategoryRuleRequest;
 import com.expence.expenceApi.model.finance.rest.MerchantDTO;
@@ -36,6 +37,21 @@ public class CategoryRuleController {
     @PostMapping
     public CategoryRuleDTO.Saved save(@Valid @RequestBody CategoryRuleRequest request) {
         return categoryRuleService.save(request);
+    }
+
+    /**
+     * Saves several rules at once, each in its own transaction as a single save would, so one bad row doesn't
+     * undo the others: every row comes back with what it filed or why it failed.
+     */
+    @PostMapping("/batch")
+    public List<CategoryRuleDTO.Filed> saveAll(@RequestBody List<CategoryRuleRequest> requests) {
+        return requests.stream().map(r -> {
+            try {
+                return new CategoryRuleDTO.Filed(r.pattern(), r.categoryId(), categoryRuleService.save(r).applied(), null);
+            } catch (IllegalArgumentException | NotFoundException e) {
+                return new CategoryRuleDTO.Filed(r.pattern(), r.categoryId(), 0, e.getMessage());
+            }
+        }).toList();
     }
 
     @DeleteMapping("/{id}")
